@@ -2,7 +2,11 @@
 
 🚀 AI-powered Jenkins management via Model Context Protocol. Trigger builds, manage jobs, and monitor CI/CD pipelines through your favorite AI assistant.
 
-## � Installation
+<a href="https://glama.ai/mcp/servers/@umishra1504/Jenkins-mcp-server">
+  <img width="380" height="200" src="https://glama.ai/mcp/servers/@umishra1504/Jenkins-mcp-server/badge" alt="Jenkins Server MCP server" />
+</a>
+
+## 📦 Installation
 
 ### Option 1: Global Installation (Recommended)
 
