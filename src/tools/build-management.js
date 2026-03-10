@@ -16,7 +16,7 @@ import path from "node:path";
 export async function triggerBuild(client, args) {
 	const { jobFullName, parameters = {} } = args;
 	if (!jobFullName) return failure("triggerBuild", "jobFullName is required");
-	const jobPath = encodeURIComponent(jobFullName).replace(/%2F/g, "/");
+	const jobPath = encodeJobPath(jobFullName);
 	const allowAbsolute = process.env.ALLOW_ABSOLUTE_FILE_PARAMS === "1";
 
 	try {
@@ -115,7 +115,7 @@ export async function scheduleBuild(client, args) {
 		0,
 		Math.floor((scheduledDate - now) / 1000)
 	);
-	const jobPath = encodeURIComponent(jobFullName).replace(/%2F/g, "/");
+	const jobPath = encodeJobPath(jobFullName);
 
 	const form = new FormData();
 	for (const [key, value] of Object.entries(parameters)) {
@@ -333,5 +333,69 @@ export async function stopBuild(client, args) {
 		);
 	} catch (error) {
 		return formatError(error, "stopBuild");
+	}
+}
+
+/**
+ * Get console log for a Jenkins build.
+ * Uses /consoleText for full output with optional line limiting.
+ */
+export async function getBuildLog(client, args) {
+	const {
+		jobFullName,
+		buildNumber = null,
+		maxLines = null,
+		tail = false,
+	} = args;
+	if (!jobFullName) return failure("getBuildLog", "jobFullName is required");
+
+	const jobPath = encodeJobPath(jobFullName);
+	const buildPath = buildNumber || "lastBuild";
+
+	try {
+		const response = await client.get(
+			`${client.baseUrl}/job/${jobPath}/${buildPath}/consoleText`,
+			{ headers: { Accept: "text/plain" }, responseType: "text" }
+		);
+
+		if (response.status === 404) {
+			return failure(
+				"getBuildLog",
+				`Build not found: ${jobFullName}#${buildPath}`,
+				{ statusCode: 404 }
+			);
+		}
+		if (response.status !== 200) {
+			return failure(
+				"getBuildLog",
+				`Unexpected status ${response.status}`,
+				{ statusCode: response.status }
+			);
+		}
+
+		const rawLog =
+			typeof response.data === "string"
+				? response.data
+				: String(response.data ?? "");
+		const lines = rawLog.split("\n");
+		const totalLines = lines.length;
+
+		const returnedLines =
+			maxLines && maxLines > 0
+				? tail
+					? lines.slice(-maxLines)
+					: lines.slice(0, maxLines)
+				: lines;
+
+		return success("getBuildLog", {
+			jobFullName,
+			buildNumber: buildPath,
+			totalLines,
+			returnedLines: returnedLines.length,
+			truncated: maxLines ? totalLines > maxLines : false,
+			log: returnedLines.join("\n"),
+		});
+	} catch (error) {
+		return formatError(error, "getBuildLog");
 	}
 }
